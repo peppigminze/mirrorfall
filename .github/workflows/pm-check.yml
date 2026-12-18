@@ -1,5 +1,5 @@
 # peppigminze-Prüfung: gemeinsame Bausteine, keine fremden Schriften/CDNs, gültige JSON-Dateien, Icons im Manifest.
-# Dieselbe Datei liegt in jedem App-Repo. Quelle der Wahrheit für pm-kit.js und pm-cloud.js:
+# Dieselbe Datei liegt in jedem App-Repo. Quelle der Wahrheit für pm-kit.js, pm-cloud.js und pm-board.js:
 # https://github.com/peppigminze/peppigminze.com/tree/main/shared
 name: peppigminze-Prüfung
 
@@ -18,11 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: pm-kit.js und pm-cloud.js byte-gleich wie im Hub
+      - name: pm-kit.js, pm-cloud.js und pm-board.js byte-gleich wie im Hub
         run: |
           base=https://raw.githubusercontent.com/peppigminze/peppigminze.com/main/shared
           fehler=0
-          for name in pm-kit.js pm-cloud.js; do
+          for name in pm-kit.js pm-cloud.js pm-board.js; do
             curl -fsSL "$base/$name" -o "/tmp/$name"
             while IFS= read -r f; do
               if cmp -s "$f" "/tmp/$name"; then echo "ok   $f"; else echo "::error file=$f::$name weicht vom Hub ab (shared/$name). Nie einzeln ändern, byte-gleich kopieren."; fehler=1; fi

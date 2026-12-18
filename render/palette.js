@@ -48,7 +48,7 @@ export function palette(colorblind) {
 /** Per-level neon accent colours derived from the seed (two hues). */
 export function levelAccents(seed) {
   const sets = [
-    ['#ff3df0', '#2ee6ff'], ['#ff6a2e', '#2ee6ff'], ['#9b5cff', '#3dffb5'],
+    ['#ff3df0', '#2ee6ff'], ['#ff6a2e', '#2ee6ff'], ['#9b5cff', '#b8ff3d'],
     ['#ff2e7a', '#ffd23a'], ['#2e8bff', '#ff3df0'], ['#3dff9a', '#ff5a3c'],
   ];
   const s = sets[(seed >>> 0) % sets.length];
