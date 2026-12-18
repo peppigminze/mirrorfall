@@ -1,0 +1,56 @@
+# peppigminze-Prüfung: gemeinsame Bausteine, keine fremden Schriften/CDNs, gültige JSON-Dateien, Icons im Manifest.
+# Dieselbe Datei liegt in jedem App-Repo. Quelle der Wahrheit für pm-kit.js und pm-cloud.js:
+# https://github.com/peppigminze/peppigminze.com/tree/main/shared
+name: peppigminze-Prüfung
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: pm-kit.js und pm-cloud.js byte-gleich wie im Hub
+        run: |
+          base=https://raw.githubusercontent.com/peppigminze/peppigminze.com/main/shared
+          fehler=0
+          for name in pm-kit.js pm-cloud.js; do
+            curl -fsSL "$base/$name" -o "/tmp/$name"
+            while IFS= read -r f; do
+              if cmp -s "$f" "/tmp/$name"; then echo "ok   $f"; else echo "::error file=$f::$name weicht vom Hub ab (shared/$name). Nie einzeln ändern, byte-gleich kopieren."; fehler=1; fi
+            done < <(find . -name "$name" -not -path './node_modules/*' -not -path './.git/*' -not -path './dist/*')
+          done
+          exit $fehler
+
+      - name: Keine Google Fonts und keine fremden CDNs
+        run: |
+          treffer=$(grep -rInE 'fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com' \
+            --include='*.html' --include='*.js' --include='*.css' --include='*.mjs' . \
+            --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=vendor --exclude-dir=tests --exclude-dir=tools --exclude-dir=docs \
+            --exclude='railbreaker-standalone.html' --exclude='*.md' || true)
+          if [ -n "$treffer" ]; then echo "$treffer"; echo "::error::Schriften und Bibliotheken selbst hosten (fonts/, vendor/)."; exit 1; fi
+          echo "keine fremden Hosts"
+
+      - name: JSON-Dateien gültig, Manifest-Icons vorhanden
+        run: |
+          node -e '
+            const fs=require("fs"),path=require("path");
+            let bad=0;
+            const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>{
+              if(["node_modules",".git","dist"].includes(e.name))return[];
+              const p=path.join(d,e.name);return e.isDirectory()?walk(p):[p];});
+            for(const f of walk(".").filter(f=>/\.(json|webmanifest)$/.test(f)&&!/package-lock/.test(f))){
+              let j;try{j=JSON.parse(fs.readFileSync(f,"utf8"));}catch(e){console.log("::error file="+f+"::kein gültiges JSON: "+e.message);bad=1;continue;}
+              if(/manifest/.test(f)&&Array.isArray(j.icons))for(const i of j.icons){
+                const p=path.join(path.dirname(f),i.src);
+                if(!fs.existsSync(p)){console.log("::error file="+f+"::Icon fehlt: "+i.src);bad=1;}}
+            }
+            process.exit(bad);'
